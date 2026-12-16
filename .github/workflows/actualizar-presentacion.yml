@@ -1,0 +1,54 @@
+name: Actualizar presentacion
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/actualizar-presentacion.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copiar y verificar la presentacion
+        run: |
+          python - <<'PYCODE'
+          import base64, concurrent.futures, hashlib, json, pathlib, urllib.request, zlib
+          files=json.loads(zlib.decompress(base64.b64decode("eNp91k9v2jAYx/G3MvU8h6mV2vOgHPpvnTTtNO1gzEMwOHZmO6Hbq19LbRPk59dj8uH5RjhWkl8XMgSKYdaSDlGov14bo5WglygO7TYK63wnjbjdPV5difZbc3CbzeXF509gbjozX359eLy578GMkVHb+kIL8fDjp77+cOjsKu2tXNrlCAZGTdHKjgKdTV3ftep58XRTTWm7phcx/zL+sYv7p2YXKlt8vxPP+/myUeGIx7PNNnbm7aiTXskmjO3bQe/djqILM7mXXs+U7GVzoFXPml+L/iNlzOigHcpmBN0TM+gdaS9RuShIT5zREMmjcjLQLVrbyugeRBPxzYIMeRnQEmQD0aKc0QCjR0LNhDUp8iiZiE8WrGnt4XIm4pMFa9qQ78hGtF0nzKfPflBzK/XoIrpfJ+XjU2fUS7TAiUA1Y03mdTN7tBYF+eyEa3x9/rTUgXBBPjzhGq1ze5BNxEcLMjSs0BIkAsmMNfVk0K1KxCcLMqRti5LvBJIZGXId+uOJQDIjQ96hzZ8IJDMyNPgeNpOBaNHagnKu1wS6J+XLU2d0i1+z2UB3i1+zQVtpUDUZqBZlzPXwAZANVIsyNnRawWxG0D1xjZGUQZshG589KWPOw8+MbKBatLZhhNFEfLNgTf/I6og2bUE+O+F3/P0fAD8M6g==")))
+          base="https://ivan-sitio-publicable.vercel.app/"
+          def get(p):
+              with urllib.request.urlopen(base+p, timeout=30) as r:
+                  return p,r.read()
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              found=dict(pool.map(get, files))
+          h=hashlib.sha256()
+          for p in files:
+              h.update(p.encode()+b"\0"+found[p])
+          if h.hexdigest() != "e018a5c66465e5090fa745fbcf0831311c9087adcca3c954645ac248aa2b3bec":
+              raise RuntimeError("Los archivos de origen han cambiado; no se publicara una copia incompleta")
+          js="assets/index-B0vqnCJM.js"
+          s=found[js].decode()
+          a=s.find("mu=[{id:`sopro`")
+          b=s.find("],hu=new X(",a)
+          if a<0 or b<0 or s[a:b].count("id:`")!=30:
+              raise RuntimeError("No se puede verificar la galeria")
+          label=".map(p=>({...p,tipo:'Recreacion · '+p.tipo,ano:'—',papel:'Recreacion de diseño existente',texto:['Recreacion de una pagina existente realizada como practica de diseño y desarrollo web. No se presenta como un encargo de la marca original.']}))"
+          s=s[:b+1]+label+s[b+1:]
+          found[js]=s.encode()
+          root=pathlib.Path('presentacion')
+          for name,data in found.items():
+              target=root/name
+              target.parent.mkdir(parents=True,exist_ok=True)
+              target.write_bytes(data)
+          print('Copiados y verificados',len(files),'archivos')
+          PYCODE
+      - name: Guardar la version actualizada
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add presentacion/
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualizar presentacion y recursos"
+            git push
+          fi
